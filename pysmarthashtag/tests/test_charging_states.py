@@ -10,6 +10,7 @@ import pytest
 from pysmarthashtag.vehicle.battery import (
     CHARGER_CONNECTION_STATES,
     CHARGING_STATES,
+    DISCHARGING,
     Battery,
     ChargerConnectionState,
     ChargingState,
@@ -41,13 +42,13 @@ class TestChargingStates:
         assert len(CHARGING_STATES) == len(set(CHARGING_STATES))
 
     def test_covers_every_indexed_state(self):
-        """Every state reachable through a chargerState code is exported."""
-        assert set(CHARGING_STATES) == set(ChargingState)
+        """Every state reachable through a chargerState code or V2L is exported."""
+        assert set(CHARGING_STATES) == {*ChargingState, DISCHARGING}
 
     def test_keeps_definition_order(self):
         """The first occurrence of each state defines its position."""
         assert CHARGING_STATES[0] == "NOT_CHARGING"
-        assert CHARGING_STATES[-1] == "DC_CHARGING"
+        assert CHARGING_STATES[-2:] == ("DC_CHARGING", "DISCHARGING")
 
     @pytest.mark.parametrize("charger_state", range(len(ChargingState)))
     def test_every_code_reports_an_exported_state(self, charger_state: int):

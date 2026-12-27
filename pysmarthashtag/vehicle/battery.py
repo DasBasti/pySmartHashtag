@@ -65,15 +65,21 @@ ChargingState = [
     "DC_CHARGING",
 ]
 
+"""Value of :attr:`Battery.charging_status` while the vehicle powers an external load (V2L).
+
+It is derived from the measured discharge voltage and current instead of ``chargerState``,
+because the code the vehicle reports during V2L is not known. See SmartHashtag issue #530."""
+DISCHARGING = "DISCHARGING"
+
 """Every distinct value :attr:`Battery.charging_status` can take, in the order the API
-codes are defined.
+codes are defined, followed by the derived ``DISCHARGING``.
 
 ``ChargingState`` is indexed by the raw ``chargerState`` code and therefore repeats
 ``UNKNOWN`` for the codes with no known meaning. Consumers that need to enumerate the
 possible states up front should use this de-duplicated tuple instead of hard coding a
 subset: Home Assistant, for example, only offers a sensor's states to the automation
 editor when the entity declares all of them in advance. See SmartHashtag issue #439."""
-CHARGING_STATES: tuple = tuple(dict.fromkeys(ChargingState))
+CHARGING_STATES: tuple = tuple(dict.fromkeys(ChargingState)) + (DISCHARGING,)
 
 
 class ChargerConnectionState(IntEnum):
@@ -252,6 +258,18 @@ class Battery(VehicleDataBase):
     charging_power: ValueWithUnit | None = ValueWithUnit(None, None)
     """Charging power of the vehicle."""
 
+    is_discharging: bool | None = None
+    """Is the vehicle powering an external load (V2L). None when the vehicle does not report it."""
+
+    discharging_voltage: ValueWithUnit | None = ValueWithUnit(None, None)
+    """Voltage supplied to an external load (V2L)."""
+
+    discharging_current: ValueWithUnit | None = ValueWithUnit(None, None)
+    """Current supplied to an external load (V2L), always positive."""
+
+    discharging_power: ValueWithUnit | None = ValueWithUnit(None, None)
+    """Power supplied to an external load (V2L), always positive."""
+
     charging_time_remaining: ValueWithUnit | None = ValueWithUnit(None, None)
     """Charging time remaining of the vehicle."""
 
@@ -361,6 +379,18 @@ class Battery(VehicleDataBase):
                         charge_u * charge_i if charge_u < 260 else charge_u * charge_i * math.sqrt(3),
                         "W",
                     )
+
+            # Same reading as SMore#: V2L is active while both values are non-zero, single phase.
+            discharge_u = get_field_as_type(evStatus, "disChargeUAct", float, log_missing=False)
+            discharge_i = get_field_as_type(evStatus, "disChargeIAct", float, log_missing=False)
+            if discharge_u is not None and discharge_i is not None:
+                discharge_u, discharge_i = abs(discharge_u), abs(discharge_i)
+                retval["discharging_voltage"] = ValueWithUnit(discharge_u, "V")
+                retval["discharging_current"] = ValueWithUnit(discharge_i, "A")
+                retval["discharging_power"] = ValueWithUnit(discharge_u * discharge_i, "W")
+                retval["is_discharging"] = discharge_u != 0 and discharge_i != 0
+                if retval["is_discharging"]:
+                    retval["charging_status"] = DISCHARGING
 
             time_to_charged = get_field_as_type(evStatus, "timeToFullyCharged", int, log_missing=False)
             if time_to_charged is not None and time_to_charged != 2047:
