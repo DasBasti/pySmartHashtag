@@ -83,6 +83,7 @@ class TestChargerConnectionState:
             "dc_connected",
             "plugged_not_charging",
             "charging",
+            "v2l_connected",
             "unknown",
         )
 

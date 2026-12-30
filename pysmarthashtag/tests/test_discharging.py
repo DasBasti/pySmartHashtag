@@ -28,6 +28,28 @@ def parse_battery(**ev_status: str) -> Battery:
     return battery
 
 
+def test_smart_1_sample():
+    """Values a Smart #1 reported while its display showed 229 V and 6 A, and the app 1.4 kW."""
+    battery = parse_battery(
+        chargerState="8",
+        statusOfChargerConnection="7",
+        disChargeUAct="229.2",
+        disChargeIAct="6.1",
+        disChargeSts="0",
+        disChargeConnectStatus="7",
+        dcChargeIAct="4.4",
+    )
+
+    assert battery.is_discharging is True
+    assert battery.charging_status == "DISCHARGING"
+    assert battery.charging_status_raw == 8
+    assert battery.charger_connection_state == "v2l_connected"
+    assert battery.is_charger_connected is False
+    assert battery.discharging_power is not None
+    assert battery.discharging_power.value == pytest.approx(1398.12)
+    assert battery.charging_power == ValueWithUnit(0.0, "W")
+
+
 @pytest.mark.parametrize("charger_state", ["0", "9", "13", "42"])
 def test_discharging(charger_state: str):
     """V2L is reported whatever chargerState says, and the raw code stays readable."""

@@ -68,7 +68,7 @@ ChargingState = [
 """Value of :attr:`Battery.charging_status` while the vehicle powers an external load (V2L).
 
 It is derived from the measured discharge voltage and current instead of ``chargerState``,
-because the code the vehicle reports during V2L is not known. See SmartHashtag issue #530."""
+because a Smart #1 reports code 8 (``INVALID``) during V2L. See SmartHashtag issue #530."""
 DISCHARGING = "DISCHARGING"
 
 """Every distinct value :attr:`Battery.charging_status` can take, in the order the API
@@ -89,6 +89,7 @@ class ChargerConnectionState(IntEnum):
     DC_CONNECTED = 1
     PLUGGED_NOT_CHARGING = 2
     CHARGING = 3
+    V2L_CONNECTED = 7
 
 
 """Every value :attr:`Battery.charger_connection_state` can take, including the
